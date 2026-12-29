@@ -1,0 +1,20 @@
+# Prépare une version en brouillon ; l'installeur et sa fiche y sont ajoutés ensuite.
+name: Version
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: x.y.z
+        required: true
+permissions:
+  contents: write
+jobs:
+  brouillon:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
+        run: |
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          gh release create "v$V" -R "$GITHUB_REPOSITORY" --draft --title "Oxa $V" --notes "Nouvelle version d'Oxa."
