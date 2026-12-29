@@ -1,4 +1,4 @@
-# Prépare une version en brouillon ; l'installeur et sa fiche y sont ajoutés ensuite.
+# Prépare une version en brouillon, puis la publie une fois l'installeur et sa fiche ajoutés.
 name: Version
 on:
   workflow_dispatch:
@@ -6,15 +6,32 @@ on:
       version:
         description: x.y.z
         required: true
+      etape:
+        description: brouillon, puis publier
+        type: choice
+        options: [brouillon, publier]
+        default: brouillon
 permissions:
   contents: write
 jobs:
-  brouillon:
+  version:
     runs-on: ubuntu-latest
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ inputs.version }}
+          ETAPE: ${{ inputs.etape }}
         run: |
+          set -euo pipefail
           [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-          gh release create "v$V" -R "$GITHUB_REPOSITORY" --draft --title "Oxa $V" --notes "Nouvelle version d'Oxa."
+          if [ "$ETAPE" = brouillon ]; then
+            gh release create "v$V" -R "$GITHUB_REPOSITORY" --draft --title "Oxa $V" --notes "Nouvelle version d'Oxa."
+            exit 0
+          fi
+          exe="Oxa-Rust-Setup-$V.exe"
+          gh release download "v$V" -R "$GITHUB_REPOSITORY" -D f
+          [ "$(ls f | sort | tr '\n' ' ')" = "$exe latest-rust.yml " ]
+          grep -qF "sha512: $(openssl dgst -sha512 -binary "f/$exe" | base64 -w0)" f/latest-rust.yml
+          grep -qx "version: $V" f/latest-rust.yml
+          gh release upload "v$V" "f/$exe" f/latest-rust.yml -R "$GITHUB_REPOSITORY" --clobber
+          gh release edit "v$V" -R "$GITHUB_REPOSITORY" --draft=false --latest
